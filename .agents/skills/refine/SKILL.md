@@ -8,6 +8,17 @@ disable-model-invocation: true
 
 Question the user hard, and keep going until both of you actually agree on what gets built. Hold off on any implementation until that agreement is explicit.
 
+## Starting from a ticket
+
+Refine can start from a ticket labelled `ready-for-refinement` - a rough idea filed to the tracker to be refined later. Resolve it through `.tracker.toml` at the project root, as [[tracker-config]] defines it; if the file is missing or malformed, hand off to [[tracker-config]] rather than guessing.
+
+- **local** - the reference is a ticket's compound ID or the path of its file under `docs/specs/`, and its status is the file's `Status`.
+- **github** - the reference is an issue number, with or without a leading `#`, or the issue's URL on the configured `repo`. Read it with `gh issue view <number> --repo <owner/name> --json number,title,body,state,labels`; its status is its `ready-for-refinement` label.
+
+Refuse a ticket that is closed, `done`, or not `ready-for-refinement`: say why and stop. Otherwise open the first round with the ticket's content as the proposal to question, never as a settled plan - it is someone's rough idea, not a decision.
+
+This ticket is the **source ticket**. Refine never closes or edits it, since what replaces it is the spec and refine writes none. [[to-spec]] closes it once the spec is published, so carry its reference through to the end of the session.
+
 ## How it works
 
 Treat the plan as a **design tree**: each choice opens up the smaller choices that sit beneath it. Walk down every branch so nothing important is left to assumption.
@@ -69,3 +80,5 @@ The calls belong to the user: surface each one and wait for it. You're finished 
 Refining is not building. When the frontier runs dry, stop. Summarize the agreed plan, with no proposed PR or ticket breakdown, and hand it back - do not start implementing, and do not ask "shall I build it now?" as a way to keep going. Reaching shared understanding is the end of this skill, not a checkpoint on the way to writing code. Implementation happens only when the user comes back and explicitly asks for it in a separate step.
 
 If the agreed plan needs to outlive this session - picked up after a context clear or split across sessions - the user can invoke [[to-spec]] to capture it as a durable record. That is a separate step they choose, not something you roll into refining.
+
+When refining started from a source ticket, name it in the summary and tell the user it stays open until [[to-spec]] publishes the spec, which closes it as done with a link to that spec.
