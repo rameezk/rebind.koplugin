@@ -49,6 +49,16 @@ Number the questions and lead each with the answer you'd pick, so the user can s
 💡 <the answer you'd pick>
 ```
 
+### Every round is complete
+
+Write each round as if it were the first. The user decides from the latest message alone, often after a break, and long sessions get compacted, so anything you leave out or point back to is lost to them.
+
+- Give every question its full body and its own 💡 pick, in round five as in round one. A question with no pick is incomplete; if you truly have no recommendation, say so and say what would settle it.
+- When a question carries over from an earlier round, restate it in full with the options and your pick. Never write "as before", "same as Q2" or "see above".
+- When an earlier answer changes your pick for a later question, say what changed and give the new pick in full.
+- Don't shorten the round because the session is running long. If the frontier is large, raise all of it; a thin round just costs the user another round.
+- Put the whole round in your reply to the user. Don't leave it in a subagent's output, a file or a tool result, which the user may never see.
+
 ## Finding facts
 
 Digging up facts is on you, not the user. When a question turns on something in the environment - a file, a config value, an installed dependency, how some code behaves - send a subagent to find out rather than asking the user for what you could check yourself.
@@ -77,7 +87,7 @@ This holds past the end of the session too. When a later step surfaces a questio
 
 The calls belong to the user: surface each one and wait for it. You're finished when the frontier runs dry - every branch of the tree walked, nothing quietly assumed and nothing left open behind a pick the user never confirmed.
 
-Refining is not building. When the frontier runs dry, stop. Summarize the agreed plan, with no proposed PR or ticket breakdown, and hand it back - do not start implementing, and do not ask "shall I build it now?" as a way to keep going. Reaching shared understanding is the end of this skill, not a checkpoint on the way to writing code. Implementation happens only when the user comes back and explicitly asks for it in a separate step.
+Refining is not building. When the frontier runs dry, stop. Summarize the agreed plan in full, with every decision and the answer the user agreed to, however many rounds it took, and with no proposed PR or ticket breakdown, and hand it back - do not start implementing, and do not ask "shall I build it now?" as a way to keep going. Reaching shared understanding is the end of this skill, not a checkpoint on the way to writing code. Implementation happens only when the user comes back and explicitly asks for it in a separate step.
 
 If the agreed plan needs to outlive this session - picked up after a context clear or split across sessions - the user can invoke [[to-spec]] to capture it as a durable record. That is a separate step they choose, not something you roll into refining.
 
