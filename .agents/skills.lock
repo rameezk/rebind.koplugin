@@ -1,5 +1,5 @@
 source https://github.com/rameezk/skills.git
-rev 670eadbfb060b3221a5820551c65c884f3728015
+rev 86c0c161ba4e8fa25e95000822c70eb1a2d4e0e9
 harness claude-code
 skill before-after
 skill code-review
