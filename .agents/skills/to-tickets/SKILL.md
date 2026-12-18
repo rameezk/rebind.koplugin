@@ -10,7 +10,7 @@ Break a spec into **tickets**: tracer-bullet vertical slices, each declaring the
 
 By the time this runs, [[to-spec]] has settled what gets built and why. Do not reopen decisions - slice what is already agreed. The tickets decide nothing new; they cut the settled plan into pieces small enough to build.
 
-Every spec becomes at least one ticket. Agents and humans build only from tickets, never straight from a spec - so a spec that is never sliced is a spec that never gets built. If the whole change fits in one fresh context window, cut a single ticket that carries the whole spec: one frontier ticket, no blockers, `ready-for-agent` unless the spec's own call is otherwise. Don't manufacture edges to split it further - one honest unit of work is one ticket, and that is a valid breakdown, not a failure to break down.
+Every spec becomes at least one ticket. Agents and humans build only from tickets, never straight from a spec - so a spec that is never sliced is a spec that never gets built. If the whole change fits the review budget, cut a single ticket that carries the whole spec: one frontier ticket, no blockers, `ready-for-agent` unless the spec's own call is otherwise. Don't manufacture edges to split it further - one honest unit of work is one ticket, and that is a valid breakdown, not a failure to break down.
 
 ## How it works
 
@@ -28,23 +28,27 @@ Each `[[name]]` here is another skill, whose file is `../<name>/SKILL.md` beside
 
    - Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer.
    - A completed slice is demoable or verifiable on its own - if you cannot answer "what can I demo when this is done?" with a behaviour, it is a horizontal slice; redraw it.
-   - Each slice is sized to fit in a single fresh context window.
+   - Each slice fits the review budget, unless its thinnest complete vertical slice does not.
    - Prefactoring comes first, before the feature slices that rely on it.
 
    </vertical-slice-rules>
+
+   The **review budget** is about 300 reviewable lines in the pull request that builds the ticket. It guides this skill's slicing and nothing else: it is never written onto a ticket. Nothing measures a ticket while it is sliced, so judge it by signals: more than about 4 acceptance criteria, several separate behaviours or screens bundled together, or many layers or modules touched. The vertical-slice rule comes first and the budget ranks below it. The budget splits a ticket only by behaviour, into thinner complete vertical slices, never by layer. A ticket whose thinnest complete vertical slice is still over budget stays one ticket.
 
    Give each ticket its **blocking edges**: the other tickets that must finish before it can start. A ticket with no blockers is on the **frontier** and can be grabbed immediately.
 
    Classify each ticket by who should build it once it reaches the frontier: **ready-for-agent** when an agent can build and verify it end-to-end from the spec, or **ready-for-human** when it turns on a call the spec left open, a manual or external step an agent cannot perform, or a change too risky to hand off unattended. Default to ready-for-agent; reach for ready-for-human only with a reason.
 
-   **Wide refactors are the exception.** A wide refactor is one mechanical change (rename a shared column, retype a shared symbol) whose blast radius breaks call sites across the whole codebase at once, so no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand → migrate → contract**. Expand: add the new form beside the old so nothing breaks. Migrate: move call sites over in batches sized by blast radius, one ticket per batch, each blocked by the expand - the build stays green because the old form still exists. Contract: delete the old form once no caller remains, blocked by every migrate batch.
+   **Refactors are pure moves.** A refactor or prefactor ticket moves or reshapes code without changing behaviour, and the existing tests pass unchanged. Any behaviour change goes in a following ticket blocked by it. Like expand → migrate → contract below, a pure move is the sanctioned exception to vertical slicing: what it demos is the suite still green, not a new behaviour.
 
-5. **Quiz the user.** Present the breakdown as a numbered list before publishing anything. For each ticket show its title, what it delivers (the end-to-end behaviour), what blocks it, and whether it is ready-for-agent or ready-for-human. Then ask:
+   **Wide refactors are the other exception.** A wide refactor is one mechanical change (rename a shared column, retype a shared symbol) whose blast radius breaks call sites across the whole codebase at once, so no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand → migrate → contract**. Expand: add the new form beside the old so nothing breaks. Migrate: move call sites over in batches sized by blast radius, one ticket per batch, each blocked by the expand - the build stays green because the old form still exists. Contract: delete the old form once no caller remains, blocked by every migrate batch.
+
+5. **Quiz the user.** Present the breakdown as a numbered list before publishing anything. For each ticket show its title, what it delivers (the end-to-end behaviour), what blocks it, whether it is ready-for-agent or ready-for-human, and its rough size against the review budget: `small`, `medium`, `over budget, consider splitting`, or `over budget, thinnest complete slice`. The size is for this breakdown only and is never published to the ticket. Then ask:
 
    - Does the granularity feel right - too coarse, too fine?
    - Are the blocking edges real - does each ticket depend only on tickets that genuinely gate it?
    - Is the agent/human split right - is anything marked ready-for-agent that actually needs a human, or held back that an agent could take?
-   - Should any tickets merge or split?
+   - Should any tickets merge or split? Propose a split by behaviour for each ticket marked `over budget, consider splitting`.
 
    Iterate until the user approves. Nothing reaches the tracker before then.
 
@@ -64,6 +68,7 @@ Each `[[name]]` here is another skill, whose file is `../<name>/SKILL.md` beside
    - One ticket per file or issue, never combined, using the scaffold in [`ticket-template.md`](ticket-template.md).
    - Every ticket carries an **identity** that links it to its parent spec, the **status** (`ready-for-agent` or `ready-for-human`) settled in the quiz, and its **blocking edges**.
    - A ticket is on the **frontier** when its status is not `done` and every ticket it is blocked by is `done`.
+   - A ticket carries no size and no mention of the review budget.
    - This skill never marks a ticket `done` - that is the dispatch step's job - and never modifies the parent spec.
    - Ticket bodies avoid file paths and code snippets; they go stale fast. The exception is a snippet that pins a decision more precisely than prose can (a schema, a type shape, a state machine); inline just the decision-rich part.
    - Ticket bodies say what to verify, not which tool verifies it. Ask for visual checks through [[before-after]], never by naming Puppeteer, Playwright or another browser tool - the skill picks a tool that runs where the ticket is built.
