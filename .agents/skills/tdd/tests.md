@@ -9,6 +9,7 @@ Load this during **red** (to write a test worth keeping) and during **refactor**
 - **Named for the behaviour**, in given/when/then form: `given_expired_token_when_validating_then_rejects`, not `test_validate`. State only the parts that carry meaning - drop an implied Given. Keep the setup (Given), the action (When), and the assertion (Then) visibly separate in the body too.
 - **Readable failure.** A failing message should point at the cause without reaching for a debugger.
 - **Fast and deterministic.** No reliance on wall-clock time, network, or test ordering.
+- **Trimmed test data.** Recorded or hand-written test data, such as a recorded response from outside the process, a fixture or seeded records, keeps only the fields and records the test reads or asserts on. A test that genuinely needs a realistic full response, such as one proving a parser tolerates unknown fields, says so and keeps one such example.
 
 ## Good vs bad
 
