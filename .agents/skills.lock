@@ -1,8 +1,9 @@
 source https://github.com/rameezk/skills.git
-rev 7ce69d075eff8f6be55aeb96b0461d22c141886f
+rev a3cb773666df259c17e8fe1646f4e261f35684c7
 harness claude-code
 skill before-after
 skill code-review
+skill codebase-design
 skill decision-context
 skill git-branching
 skill git-cleanup
@@ -13,6 +14,7 @@ skill git-pr-resolve-conflicts
 skill git-worktree
 skill refine
 skill security-review
+skill survey-codebase
 skill tdd
 skill to-spec
 skill to-tickets
