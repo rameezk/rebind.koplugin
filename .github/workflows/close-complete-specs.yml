@@ -1,0 +1,13 @@
+name: Close complete specs
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  close:
+    uses: rameezk/skills/.github/workflows/close-complete-specs.yml@main
