@@ -34,8 +34,29 @@ function Images.png(width, height, size)
     return pad("\137PNG\13\10\26\10" .. ihdr, size or 5000, "")
 end
 
-function Images.webp(size)
-    return pad("RIFF\0\0\0\0WEBPVP8 ", size or 5000, "")
+local function le(n, count)
+    local out = ""
+    for _i = 1, count do
+        out = out .. string.char(n % 256)
+        n = math.floor(n / 256)
+    end
+    return out
+end
+
+local function webp(chunk, data, size)
+    return pad("RIFF" .. le((size or 5000) - 8, 4) .. "WEBP" .. chunk .. le((size or 5000) - 20, 4) .. data, size or 5000, "")
+end
+
+function Images.webp(width, height, size)
+    return webp("VP8 ", "\0\0\0\157\1\42" .. le(width, 2) .. le(height, 2), size)
+end
+
+function Images.webp_lossless(width, height, size)
+    return webp("VP8L", "\47" .. le((width - 1) + (height - 1) * 16384, 4), size)
+end
+
+function Images.webp_extended(width, height, size)
+    return webp("VP8X", "\0\0\0\0" .. le(width - 1, 3) .. le(height - 1, 3), size)
 end
 
 return Images

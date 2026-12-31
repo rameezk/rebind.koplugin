@@ -44,10 +44,6 @@ T["a cover under 2 KB counts as no cover"] = function(a)
     a.is_true(Cover.check(Images.jpeg(400, 600, 2048)))
 end
 
-T["a WebP cover counts as no cover"] = function(a)
-    a.eq(Cover.check(Images.webp()), nil)
-end
-
 T["bytes that do not decode count as no cover"] = function(a)
     a.eq(Cover.check("\255\216" .. string.rep("x", 4000)), nil)
     a.eq(Cover.check("\137PNG\13\10\26\10" .. string.rep("x", 4000)), nil)
@@ -173,6 +169,21 @@ T["a progressive JPEG is downloaded as a baseline JPEG with the same size and so
     a.eq(cover.url, "https://img.test/a.jpg")
 end
 
+T["a WebP is downloaded as a baseline JPEG with the same size and source url"] = function(a)
+    local webp = Images.webp(400, 600)
+    local baseline = Images.jpeg(400, 600, 6000)
+    local codec = FakeCodec.new(baseline)
+    local http = client({ { when = "img.test/a", body = webp } })
+    local cover = Cover.fetch(http, { url = "https://img.test/a" }, codec)
+    a.eq(codec.calls[1], webp)
+    a.eq(cover.bytes, baseline)
+    a.eq(cover.format, "jpeg")
+    a.eq(cover.media_type, "image/jpeg")
+    a.eq(cover.width, 400)
+    a.eq(cover.height, 600)
+    a.eq(cover.url, "https://img.test/a")
+end
+
 T["a PNG or baseline JPEG is downloaded as the provider sent it and nothing is logged"] = function(a)
     for _i, bytes in ipairs({ Images.png(400, 600), Images.jpeg(400, 600) }) do
         logger.warnings = {}
@@ -201,6 +212,43 @@ T["a progressive JPEG that cannot be converted is kept and warned about once"] =
         a.contains(warning, "https://img.test/a.jpg")
         a.contains(warning, "decoding JPEG file")
     end
+end
+
+T["a WebP that cannot be converted counts as no cover and is warned about once"] = function(a)
+    local failures = {
+        FakeCodec.new(nil, "decoding WebP file"),
+        { reencode = function() error("decoding WebP file") end },
+    }
+    for _i, codec in ipairs(failures) do
+        logger.warnings = {}
+        local http = client({ { when = "img.test/a", body = Images.webp(400, 600) } })
+        a.eq(Cover.fetch(http, { url = "https://img.test/a" }, codec), nil)
+        a.eq(#logger.warnings, 1)
+        local warning = table.concat(logger.warnings[1], " ")
+        a.contains(warning, "https://img.test/a")
+        a.contains(warning, "decoding WebP file")
+    end
+end
+
+T["a WebP whose compressed data looks like many JPEG scans is still converted"] = function(a)
+    local webp = Images.webp(400, 600) .. string.rep("\255\218", 101)
+    local codec = FakeCodec.new(Images.jpeg(400, 600, 6000))
+    local http = client({ { when = "img.test/a", body = webp } })
+    a.eq(Cover.fetch(http, { url = "https://img.test/a" }, codec).format, "jpeg")
+end
+
+T["a lossless or extended WebP is measured from its own header"] = function(a)
+    for _i, webp in ipairs({ Images.webp_lossless(400, 600), Images.webp_extended(400, 600) }) do
+        local info = Cover.check(webp)
+        a.is_true(info)
+        a.eq(info.width, 400)
+        a.eq(info.height, 600)
+    end
+end
+
+T["a WebP that is too small or enormous counts as no cover"] = function(a)
+    a.eq(Cover.check(Images.webp(133, 200)), nil)
+    a.eq(Cover.check(Images.webp_extended(10000, 16000)), nil)
 end
 
 T["a progressive JPEG with too many scans is kept without being decoded"] = function(a)
