@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.1](https://github.com/rameezk/rebind.koplugin/compare/v2.5.0...v2.5.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* keep added covers sharp on CrossPoint ([#194](https://github.com/rameezk/rebind.koplugin/issues/194)) ([9d86111](https://github.com/rameezk/rebind.koplugin/commit/9d861111e2d7694edfb270e218fa1124620e5291))
+* offer the Inventaire covers that never showed up in the picker ([#196](https://github.com/rameezk/rebind.koplugin/issues/196)) ([9f0954e](https://github.com/rameezk/rebind.koplugin/commit/9f0954e717819238b35c73cf969e9a24415a3cca))
+* sharpen covers added earlier the next time a book is rebound ([#197](https://github.com/rameezk/rebind.koplugin/issues/197)) ([41776e6](https://github.com/rameezk/rebind.koplugin/commit/41776e62be0f5cf74aed1079347fb1bea2dd1719))
+
 ## [2.5.0](https://github.com/rameezk/rebind.koplugin/compare/v2.4.0...v2.5.0) (2026-11-25)
 
 
