@@ -457,6 +457,8 @@ T["leaving First published unselected keeps a full date"] = function(a)
 end
 
 local Images = require("tests/support/images")
+local FakeCodec = require("tests/support/fake_codec")
+local logger = require("logger")
 
 local OPF3_BOOK = [[<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
@@ -695,14 +697,14 @@ local function seed_cover_book(opf, page)
     }
 end
 
-local function rewrite_book(changes)
+local function rewrite_book(changes, codec)
     local path = os.tmpname()
     local f = assert(io.open(path, "wb"))
     f:write("original")
     f:close()
     local rename = os.rename
     os.rename = function() return true end
-    local ok = Epub.rewrite(path, changes, false)
+    local ok = Epub.rewrite(path, changes, false, codec)
     os.rename = rename
     os.remove(path)
     os.remove(path .. ".rebind.bak")
@@ -775,6 +777,95 @@ T["read_metadata can read the current and the kept original cover images"] = fun
     a.eq(md.cover_image, nil)
     a.eq(md.has_cover, true)
     unseed()
+end
+
+local PROGRESSIVE = Images.progressive_jpeg(400, 600)
+local REBINDS = { bytes = PROGRESSIVE, extension = "jpg", media_type = "image/jpeg", url = "https://assets.test/dune.jpg" }
+
+local function seed_rebound_book(opf)
+    seed_cover_book(replaced(opf, REBINDS), "<html/>")
+    _G.__TEST_FS["OEBPS/rebind-cover.jpg"] = PROGRESSIVE
+    table.insert(_G.__TEST_ORDER, "OEBPS/rebind-cover.jpg")
+end
+
+T["changing another field converts a progressive cover Rebind added earlier"] = function(a)
+    for _i, book in ipairs({ { opf = OPF3_COVER_PAGE, original = "cover" }, { opf = OPF2_WITH_COVER, original = "cover-img" } }) do
+        seed_rebound_book(book.opf)
+        local baseline = Images.jpeg(400, 600, 6000)
+        local codec = FakeCodec.new(baseline)
+        local ok, files = rewrite_book({ title = "Dune Messiah" }, codec)
+        unseed()
+        a.is_true(ok)
+        a.eq(codec.calls[1], PROGRESSIVE)
+        a.eq(files["OEBPS/rebind-cover.jpg"], baseline)
+        a.eq(files["OEBPS/images/cover.jpg"], OLD_IMAGE)
+        a.contains(files["OEBPS/content.opf"], '<meta name="rebind:cover-source" content="https://assets.test/dune.jpg"')
+        a.contains(files["OEBPS/content.opf"], '<meta name="rebind:original-cover" content="' .. book.original .. '"')
+    end
+end
+
+T["a cover that cannot be converted is left as it is and the change is still saved"] = function(a)
+    local failures = {
+        FakeCodec.new(nil, "decoding JPEG file"),
+        { reencode = function() error("decoding JPEG file") end },
+    }
+    for _i, codec in ipairs(failures) do
+        logger.warnings = {}
+        seed_rebound_book(OPF3_COVER_PAGE)
+        local ok, files = rewrite_book({ title = "Dune Messiah" }, codec)
+        unseed()
+        a.is_true(ok)
+        a.contains(files["OEBPS/content.opf"], "Dune Messiah")
+        a.eq(files["OEBPS/rebind-cover.jpg"], PROGRESSIVE)
+        a.eq(#logger.warnings, 1)
+        local warning = table.concat(logger.warnings[1], " ")
+        a.contains(warning, "https://assets.test/dune.jpg")
+        a.contains(warning, "decoding JPEG file")
+    end
+end
+
+T["progressive covers that came with the book keep their bytes"] = function(a)
+    local own = Images.progressive_jpeg(300, 450, 3000)
+    local codec = FakeCodec.new(Images.jpeg(300, 450, 6000))
+    for _i, opf in ipairs({ OPF3_COVER_PAGE, OPF2_WITH_COVER }) do
+        seed_cover_book(opf, "<html/>")
+        local path = opf == OPF2_WITH_COVER and "OEBPS/cover.png" or "OEBPS/images/cover.jpg"
+        if not _G.__TEST_FS[path] then
+            table.insert(_G.__TEST_ORDER, path)
+        end
+        _G.__TEST_FS[path] = own
+        local ok, files = rewrite_book({ title = "Dune Messiah" }, codec)
+        unseed()
+        a.is_true(ok)
+        a.eq(files[path], own)
+    end
+    seed_rebound_book(OPF3_COVER_PAGE)
+    _G.__TEST_FS["OEBPS/images/cover.jpg"] = own
+    local ok, files = rewrite_book({ restore_cover = true }, codec)
+    unseed()
+    a.is_true(ok)
+    a.eq(files["OEBPS/images/cover.jpg"], own)
+    a.eq(files["OEBPS/rebind-cover.jpg"], nil)
+    a.eq(#codec.calls, 0)
+end
+
+T["a cover listed many times in the archive is converted and written only once"] = function(a)
+    seed_rebound_book(OPF3_COVER_PAGE)
+    table.insert(_G.__TEST_ORDER, "OEBPS/rebind-cover.jpg")
+    local baseline = Images.jpeg(400, 600, 6000)
+    local codec = FakeCodec.new(baseline)
+    local ok, files = rewrite_book({ title = "Dune Messiah" }, codec)
+    unseed()
+    a.is_true(ok)
+    a.eq(#codec.calls, 1)
+    a.eq(files["OEBPS/rebind-cover.jpg"], baseline)
+    local written = 0
+    for _j, entry in ipairs(_G.__TEST_WRITES) do
+        if entry.path == "OEBPS/rebind-cover.jpg" then
+            written = written + 1
+        end
+    end
+    a.eq(written, 1)
 end
 
 local function restored(opf)
