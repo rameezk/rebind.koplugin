@@ -616,6 +616,36 @@ local function replaced_state(current_overrides, proposed_overrides)
     return PickerState.new(fields, "Hardcover"), fields
 end
 
+T["a provider cover from the same web address as the book's cover is not a difference"] = function(a)
+    local state = replaced_state({ cover_source = "https://assets.test/dune.jpg" })
+    a.eq(tags_of(state, "cover"), "book,original")
+    a.eq(state:selection("cover"), "current")
+    a.eq(state:changes().cover, nil)
+end
+
+T["a cover listed only so the original can be restored is not counted as a difference"] = function(a)
+    local current = {}
+    for k, v in pairs(CURRENT) do
+        current[k] = v
+    end
+    current.has_cover = true
+    current.cover_image = Cover.describe(Images.jpeg(400, 600, 4000))
+    current.original_cover = "none"
+    local state = PickerState.new(Fields.build(current, {
+        title = "New Title",
+    }), "Hardcover")
+    a.eq(table.concat(state:differing_keys(), ","), "cover,title")
+    a.eq(state:differ_heading(), "1 FIELD DIFFERS")
+    a.eq(state:status_line(), "Hardcover values: 1")
+    a.eq(state:bulk_label(), "Use book values for all 1")
+    state:select("title", "current")
+    a.eq(state:bulk_label(), "Use Hardcover values for all 1")
+    state:set_fields(Fields.build(current, { title = CURRENT.title }), "Hardcover")
+    a.eq(state:differ_heading(), "NO FIELDS DIFFER")
+    a.eq(state:status_line(), "")
+    a.eq(state:has_bulk(), false)
+end
+
 T["a replaced cover offers the book, the original and the provider cover in that order"] = function(a)
     local state = replaced_state()
     a.eq(tags_of(state, "cover"), "book,original,Hardcover")

@@ -54,7 +54,7 @@ function PickerState:manual()
 end
 
 function PickerState:has_bulk()
-    return not self:manual()
+    return not self:manual() and #self:_counted_fields() > 0
 end
 
 function PickerState:_listed(field)
@@ -65,6 +65,16 @@ function PickerState:differing_fields()
     local out = {}
     for _i, f in ipairs(self.fields) do
         if self:_listed(f) then
+            out[#out + 1] = f
+        end
+    end
+    return out
+end
+
+function PickerState:_counted_fields()
+    local out = {}
+    for _i, f in ipairs(self:differing_fields()) do
+        if self:manual() or self:_differs(f) or self.extra[f.key] ~= nil or self.chosen[f.key] ~= "current" then
             out[#out + 1] = f
         end
     end
@@ -110,7 +120,7 @@ function PickerState:provider_label()
 end
 
 function PickerState:differ_heading()
-    local n = #self:differing_fields()
+    local n = #self:_counted_fields()
     if self:manual() then
         return string.format(_("%d FIELDS"), n)
     end
@@ -165,7 +175,7 @@ end
 
 function PickerState:status_line()
     local counts = {}
-    for _i, f in ipairs(self:differing_fields()) do
+    for _i, f in ipairs(self:_counted_fields()) do
         local choice = self:_source(f)
         if not (self:manual() and choice == "current") then
             counts[choice] = (counts[choice] or 0) + 1
@@ -190,7 +200,7 @@ function PickerState:_any_on_book(fields)
 end
 
 function PickerState:bulk_label()
-    local fields = self:differing_fields()
+    local fields = self:_counted_fields()
     if self:_any_on_book(fields) then
         return string.format(_("Use %s values for all %d"), self.provider_name, #fields)
     end
@@ -198,7 +208,7 @@ function PickerState:bulk_label()
 end
 
 function PickerState:bulk()
-    local fields = self:differing_fields()
+    local fields = self:_counted_fields()
     local to_book = not self:_any_on_book(fields)
     for _i, f in ipairs(fields) do
         if to_book or f.is_empty(f.new_value) then

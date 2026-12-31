@@ -16,9 +16,17 @@ local function pad(head, size, tail)
     return head .. string.rep("x", fill) .. tail
 end
 
-function Images.jpeg(width, height, size)
-    local sof = "\255\192" .. be16(17) .. "\8" .. be16(height) .. be16(width) .. "\3\1\34\0\2\17\1\3\17\1"
+local function jpeg(frame, width, height, size)
+    local sof = "\255" .. frame .. be16(17) .. "\8" .. be16(height) .. be16(width) .. "\3\1\34\0\2\17\1\3\17\1"
     return pad("\255\216" .. sof, size or 5000, "\255\217")
+end
+
+function Images.jpeg(width, height, size)
+    return jpeg("\192", width, height, size)
+end
+
+function Images.progressive_jpeg(width, height, size)
+    return jpeg("\194", width, height, size)
 end
 
 function Images.png(width, height, size)

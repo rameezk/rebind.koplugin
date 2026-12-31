@@ -2,6 +2,8 @@ local Cover = require("rebind/cover")
 local Http = require("rebind/http")
 local Images = require("tests/support/images")
 local FakeTransport = require("tests/support/fake_transport")
+local FakeCodec = require("tests/support/fake_codec")
+local logger = require("logger")
 
 local T = {}
 
@@ -155,6 +157,50 @@ end
 T["describe refuses an image with an absurd pixel count"] = function(a)
     a.eq(Cover.describe(Images.jpeg(30000, 40000)), nil)
     a.eq(Cover.describe(Images.jpeg(300, 450, 3000)).width, 300)
+end
+
+T["a progressive JPEG is downloaded as a baseline JPEG with the same size and source url"] = function(a)
+    local progressive = Images.progressive_jpeg(400, 600)
+    local baseline = Images.jpeg(400, 600, 6000)
+    local codec = FakeCodec.new(baseline)
+    local http = client({ { when = "img.test/a.jpg", body = progressive } })
+    local cover = Cover.fetch(http, { url = "https://img.test/a.jpg" }, codec)
+    a.eq(codec.calls[1], progressive)
+    a.eq(cover.bytes, baseline)
+    a.eq(cover.size, 6000)
+    a.eq(cover.width, 400)
+    a.eq(cover.height, 600)
+    a.eq(cover.url, "https://img.test/a.jpg")
+end
+
+T["a PNG or baseline JPEG is downloaded as the provider sent it and nothing is logged"] = function(a)
+    for _i, bytes in ipairs({ Images.png(400, 600), Images.jpeg(400, 600) }) do
+        logger.warnings = {}
+        local codec = FakeCodec.new(Images.jpeg(400, 600, 6000))
+        local http = client({ { when = "img.test/a", body = bytes } })
+        a.eq(Cover.fetch(http, { url = "https://img.test/a" }, codec).bytes, bytes)
+        a.eq(#codec.calls, 0)
+        a.eq(#logger.warnings, 0)
+    end
+end
+
+T["a progressive JPEG that cannot be converted is kept and warned about once"] = function(a)
+    local progressive = Images.progressive_jpeg(400, 600)
+    local failures = {
+        FakeCodec.new(nil, "decoding JPEG file"),
+        { reencode = function() error("decoding JPEG file") end },
+    }
+    for _i, codec in ipairs(failures) do
+        logger.warnings = {}
+        local http = client({ { when = "img.test/a.jpg", body = progressive } })
+        local cover = Cover.fetch(http, { url = "https://img.test/a.jpg" }, codec)
+        a.eq(cover.bytes, progressive)
+        a.eq(cover.url, "https://img.test/a.jpg")
+        a.eq(#logger.warnings, 1)
+        local warning = table.concat(logger.warnings[1], " ")
+        a.contains(warning, "https://img.test/a.jpg")
+        a.contains(warning, "decoding JPEG file")
+    end
 end
 
 return T

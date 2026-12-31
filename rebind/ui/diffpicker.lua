@@ -572,7 +572,7 @@ function DiffPicker:_build()
         status_group,
         HorizontalSpan:new{ width = sc(8) },
     }
-    if self.state:has_bulk() and #differing > 0 then
+    if self.state:has_bulk() then
         table.insert(status_row, Button:new{
             text = self.state:bulk_label(),
             radius = sc(4),
