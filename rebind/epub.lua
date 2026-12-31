@@ -1,4 +1,5 @@
 local Archiver = require("ffi/archiver")
+local Baseline = require("rebind/baseline")
 local Cover = require("rebind/cover")
 local Isbn = require("rebind/isbn")
 local SLAXML = require("rebind/vendor/slaxdom")
@@ -798,6 +799,16 @@ local function own_cover_items(manifest)
     return own
 end
 
+local function added_cover(pkg, metadata, opf_path)
+    local item = current_cover_item(pkg, metadata)
+    if not item or attr_get(item, "id") ~= COVER_ID or not own_cover_href(attr_get(item, "href") or "") then
+        return nil
+    end
+    local dir = package_dir(opf_path)
+    local path = dir and resolve(dir, attr_get(item, "href"))
+    return path and { path = path, url = meta_content(metadata, SOURCE_META) }
+end
+
 local function set_cover(pkg, metadata, cover, opf_path)
     local manifest = find_child(pkg, "manifest")
     if not manifest then
@@ -1244,6 +1255,8 @@ local function edit_opf(opf_xml, changes, opf_path)
         if not restored then
             return nil, plan
         end
+    else
+        plan = { drop = {}, pages = {}, added = added_cover(doc.root, metadata, opf_path) }
     end
 
     local ok, out = pcall(function()
@@ -1253,6 +1266,15 @@ local function edit_opf(opf_xml, changes, opf_path)
         return nil, "Could not serialize the edited OPF."
     end
     return out, cover_entry, plan
+end
+
+local function as_baseline(bytes, url, codec)
+    local image = Cover.describe(bytes)
+    if not image then
+        return bytes
+    end
+    image.url = url
+    return Baseline.convert(image, codec) or bytes
 end
 
 local function copy_file(src, dst)
@@ -1302,7 +1324,7 @@ local function validate_epub(path, opf_path)
     end))
 end
 
-function Epub.rewrite(path, changes, keep_backup)
+function Epub.rewrite(path, changes, keep_backup, codec)
     local got, err = extract_named(path, { ["META-INF/container.xml"] = true })
     if not got then
         return false, err
@@ -1325,7 +1347,7 @@ function Epub.rewrite(path, changes, keep_backup)
     if not edited then
         return false, cover_entry
     end
-    plan = plan or { drop = {}, pages = {} }
+    local added = plan.added
 
     local reader = open_reader(path)
     if not reader then
@@ -1354,6 +1376,8 @@ function Epub.rewrite(path, changes, keep_backup)
                     wrote_opf = true
                 elseif plan.pages[entry.path] then
                     content = repoint_page(content, entry.path, plan.from, plan.to)
+                elseif added and entry.path == added.path then
+                    content = as_baseline(content, added.url, codec)
                 end
                 writer:addFileFromMemory(entry.path, content)
             end
