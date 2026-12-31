@@ -1256,7 +1256,7 @@ local function edit_opf(opf_xml, changes, opf_path)
             return nil, plan
         end
     else
-        plan = { drop = {}, pages = {}, added = added_cover(doc.root, metadata, opf_path) }
+        plan = { drop = {}, pages = {}, earlier_cover = added_cover(doc.root, metadata, opf_path) }
     end
 
     local ok, out = pcall(function()
@@ -1347,7 +1347,7 @@ function Epub.rewrite(path, changes, keep_backup, codec)
     if not edited then
         return false, cover_entry
     end
-    local added = plan.added
+    local earlier_cover = plan.earlier_cover
 
     local reader = open_reader(path)
     if not reader then
@@ -1376,8 +1376,9 @@ function Epub.rewrite(path, changes, keep_backup, codec)
                     wrote_opf = true
                 elseif plan.pages[entry.path] then
                     content = repoint_page(content, entry.path, plan.from, plan.to)
-                elseif added and entry.path == added.path then
-                    content = as_baseline(content, added.url, codec)
+                elseif earlier_cover and entry.path == earlier_cover.path then
+                    content = as_baseline(content, earlier_cover.url, codec)
+                    plan.drop[entry.path] = true
                 end
                 writer:addFileFromMemory(entry.path, content)
             end

@@ -849,6 +849,25 @@ T["progressive covers that came with the book keep their bytes"] = function(a)
     a.eq(#codec.calls, 0)
 end
 
+T["a cover listed many times in the archive is converted and written only once"] = function(a)
+    seed_rebound_book(OPF3_COVER_PAGE)
+    table.insert(_G.__TEST_ORDER, "OEBPS/rebind-cover.jpg")
+    local baseline = Images.jpeg(400, 600, 6000)
+    local codec = FakeCodec.new(baseline)
+    local ok, files = rewrite_book({ title = "Dune Messiah" }, codec)
+    unseed()
+    a.is_true(ok)
+    a.eq(#codec.calls, 1)
+    a.eq(files["OEBPS/rebind-cover.jpg"], baseline)
+    local written = 0
+    for _j, entry in ipairs(_G.__TEST_WRITES) do
+        if entry.path == "OEBPS/rebind-cover.jpg" then
+            written = written + 1
+        end
+    end
+    a.eq(written, 1)
+end
+
 local function restored(opf)
     return Epub._edit_opf(opf, { restore_cover = true }, "OEBPS/content.opf")
 end
