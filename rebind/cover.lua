@@ -81,6 +81,39 @@ local function png_size(bytes)
     return nil
 end
 
+local function le(bytes, at, count)
+    local value = 0
+    for i = at + count - 1, at, -1 do
+        local byte = bytes:byte(i)
+        if not byte then
+            return nil
+        end
+        value = value * 256 + byte
+    end
+    return value
+end
+
+local function webp_size(bytes)
+    local chunk = bytes:sub(13, 16)
+    if chunk == "VP8 " and bytes:sub(24, 26) == "\157\1\42" then
+        local width, height = le(bytes, 27, 2), le(bytes, 29, 2)
+        if width and height and width % 16384 > 0 and height % 16384 > 0 then
+            return width % 16384, height % 16384
+        end
+    elseif chunk == "VP8L" and bytes:byte(21) == 0x2F then
+        local packed = le(bytes, 22, 4)
+        if packed then
+            return packed % 16384 + 1, math.floor(packed / 16384) % 16384 + 1
+        end
+    elseif chunk == "VP8X" then
+        local width, height = le(bytes, 25, 3), le(bytes, 28, 3)
+        if width and height then
+            return width + 1, height + 1
+        end
+    end
+    return nil
+end
+
 function Cover.inspect(bytes)
     if type(bytes) ~= "string" then
         return nil
@@ -96,11 +129,16 @@ function Cover.inspect(bytes)
         if width then
             return { format = "png", extension = "png", media_type = "image/png", width = width, height = height }
         end
+    elseif bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 12) == "WEBP" then
+        local width, height = webp_size(bytes)
+        if width then
+            return { format = "webp", extension = "webp", media_type = "image/webp", width = width, height = height }
+        end
     end
     return nil
 end
 
-function Cover.describe(bytes)
+local function measure(bytes)
     local info = Cover.inspect(bytes)
     if not info or info.width * info.height > Cover.MAX_PIXELS then
         return nil
@@ -110,11 +148,19 @@ function Cover.describe(bytes)
     return info
 end
 
+function Cover.describe(bytes)
+    local info = measure(bytes)
+    if info and info.format == "webp" then
+        return nil
+    end
+    return info
+end
+
 function Cover.check(bytes)
     if type(bytes) ~= "string" or #bytes < Cover.MIN_BYTES then
         return nil
     end
-    local info = Cover.describe(bytes)
+    local info = measure(bytes)
     if not info or info.height < Cover.MIN_HEIGHT then
         return nil
     end
@@ -147,6 +193,9 @@ function Cover.fetch(http, candidate, codec)
     end
     info.url = candidate.url
     local bytes = Baseline.convert(info, codec)
+    if not bytes and info.format == "webp" then
+        return nil
+    end
     if bytes and bytes ~= info.bytes then
         info = Cover.describe(bytes)
         info.url = candidate.url
