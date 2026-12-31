@@ -44,7 +44,8 @@ local function le(n, count)
 end
 
 local function webp(chunk, data, size)
-    return pad("RIFF" .. le((size or 5000) - 8, 4) .. "WEBP" .. chunk .. le((size or 5000) - 20, 4) .. data, size or 5000, "")
+    size = size or 5000
+    return pad("RIFF" .. le(size - 8, 4) .. "WEBP" .. chunk .. le(size - 20, 4) .. data, size, "")
 end
 
 function Images.webp(width, height, size)

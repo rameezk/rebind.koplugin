@@ -195,39 +195,34 @@ T["a PNG or baseline JPEG is downloaded as the provider sent it and nothing is l
     end
 end
 
-T["a progressive JPEG that cannot be converted is kept and warned about once"] = function(a)
-    local progressive = Images.progressive_jpeg(400, 600)
+local function fetch_unconvertible(a, bytes, reason, check)
     local failures = {
-        FakeCodec.new(nil, "decoding JPEG file"),
-        { reencode = function() error("decoding JPEG file") end },
+        FakeCodec.new(nil, reason),
+        { reencode = function() error(reason) end },
     }
     for _i, codec in ipairs(failures) do
         logger.warnings = {}
-        local http = client({ { when = "img.test/a.jpg", body = progressive } })
-        local cover = Cover.fetch(http, { url = "https://img.test/a.jpg" }, codec)
-        a.eq(cover.bytes, progressive)
-        a.eq(cover.url, "https://img.test/a.jpg")
+        local http = client({ { when = "img.test/a.jpg", body = bytes } })
+        check(Cover.fetch(http, { url = "https://img.test/a.jpg" }, codec))
         a.eq(#logger.warnings, 1)
         local warning = table.concat(logger.warnings[1], " ")
         a.contains(warning, "https://img.test/a.jpg")
-        a.contains(warning, "decoding JPEG file")
+        a.contains(warning, reason)
     end
 end
 
+T["a progressive JPEG that cannot be converted is kept and warned about once"] = function(a)
+    local progressive = Images.progressive_jpeg(400, 600)
+    fetch_unconvertible(a, progressive, "decoding JPEG file", function(cover)
+        a.eq(cover.bytes, progressive)
+        a.eq(cover.url, "https://img.test/a.jpg")
+    end)
+end
+
 T["a WebP that cannot be converted counts as no cover and is warned about once"] = function(a)
-    local failures = {
-        FakeCodec.new(nil, "decoding WebP file"),
-        { reencode = function() error("decoding WebP file") end },
-    }
-    for _i, codec in ipairs(failures) do
-        logger.warnings = {}
-        local http = client({ { when = "img.test/a", body = Images.webp(400, 600) } })
-        a.eq(Cover.fetch(http, { url = "https://img.test/a" }, codec), nil)
-        a.eq(#logger.warnings, 1)
-        local warning = table.concat(logger.warnings[1], " ")
-        a.contains(warning, "https://img.test/a")
-        a.contains(warning, "decoding WebP file")
-    end
+    fetch_unconvertible(a, Images.webp(400, 600), "decoding WebP file", function(cover)
+        a.eq(cover, nil)
+    end)
 end
 
 T["a WebP whose compressed data looks like many JPEG scans is still converted"] = function(a)
