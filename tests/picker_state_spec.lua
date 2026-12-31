@@ -89,7 +89,7 @@ local T = {}
 
 T["Fields that differ are listed apart from the ones that already match"] = function(a)
     local state = open_four_differing()
-    a.eq(table.concat(state:differing_keys(), ","), "series,first_published,genre,description")
+    a.eq(table.concat(state:listed_keys(), ","), "series,first_published,genre,description")
     a.eq(state:matching_summary(), "4 fields already match · Title, Author(s), Language, Publisher")
     a.eq(state:status_line(), "Hardcover values: 4")
     a.eq(state:bulk_label(), "Use book values for all 4")
@@ -278,14 +278,14 @@ T["a Description differing only past the preview limit is still written"] = func
     local p = proposed()
     p.description = shared .. " new"
     local state = PickerState.new(Fields.build(current, p), "Hardcover")
-    a.eq(table.concat(state:differing_keys(), ","), "series,description")
+    a.eq(table.concat(state:listed_keys(), ","), "series,description")
     a.eq(state:changes().description, shared .. " new")
 end
 
 T["without Proposed values every Field is listed open with no bulk action"] = function(a)
     local state = PickerState.new(Fields.build(CURRENT, {}))
     a.eq(state:manual(), true)
-    a.eq(#state:differing_fields(), 9)
+    a.eq(#state:listed_fields(), 9)
     a.eq(#state:matching_fields(), 0)
     a.eq(state:has_bulk(), false)
     a.eq(state:differ_heading(), "9 FIELDS")
@@ -445,7 +445,7 @@ end
 T["the cover field comes first for a book with no cover"] = function(a)
     local state, fields = cover_state()
     a.eq(fields[1].key, "cover")
-    a.eq(state:differing_fields()[1].key, "cover")
+    a.eq(state:listed_fields()[1].key, "cover")
 end
 
 T["the provider cover starts selected and counts as a change"] = function(a)
@@ -492,7 +492,7 @@ end
 
 T["the bulk button counts the cover and moves it with the other fields"] = function(a)
     local state = cover_state()
-    local n = #state:differing_fields()
+    local n = #state:listed_fields()
     a.eq(state:bulk_label(), "Use book values for all " .. n)
     state:bulk()
     a.eq(state:selection("cover"), "current")
@@ -616,6 +616,46 @@ local function replaced_state(current_overrides, proposed_overrides)
     return PickerState.new(fields, "Hardcover"), fields
 end
 
+T["a provider cover from the same web address as the book's cover is not a difference"] = function(a)
+    local state = replaced_state({ cover_source = "https://assets.test/dune.jpg" })
+    a.eq(tags_of(state, "cover"), "book,original")
+    a.eq(state:selection("cover"), "current")
+    a.eq(state:changes().cover, nil)
+end
+
+T["a cover listed only so the original can be restored is not counted as a difference"] = function(a)
+    local current = { cover_source = "https://assets.test/dune.jpg", original_cover = "none" }
+    local matching = { cover_image = cover_image() }
+    for k, v in pairs(CURRENT) do
+        current[k], matching[k] = v, v
+    end
+    local new_title = { title = "New Title" }
+    for k, v in pairs(matching) do
+        new_title[k] = new_title[k] or v
+    end
+    local state = replaced_state(current, new_title)
+    a.eq(table.concat(state:listed_keys(), ","), "cover,title")
+    a.eq(state:differ_heading(), "1 FIELD DIFFERS")
+    a.eq(state:status_line(), "Hardcover values: 1")
+    a.eq(state:bulk_label(), "Use book values for all 1")
+    state:select("title", "current")
+    a.eq(state:bulk_label(), "Use Hardcover values for all 1")
+    local _, fields = replaced_state(current, matching)
+    state:set_fields(fields, "Hardcover")
+    a.eq(state:differ_heading(), "NO FIELDS DIFFER")
+    a.eq(state:status_line(), "")
+    a.eq(state:has_bulk(), false)
+end
+
+T["the bulk button never selects the provider cover from the same web address"] = function(a)
+    local state = replaced_state({ cover_source = "https://assets.test/dune.jpg" })
+    state:select("cover", "original")
+    state:select("series", "current")
+    state:bulk()
+    a.eq(state:selection("cover"), "current")
+    a.eq(state:changes().cover, nil)
+end
+
 T["a replaced cover offers the book, the original and the provider cover in that order"] = function(a)
     local state = replaced_state()
     a.eq(tags_of(state, "cover"), "book,original,Hardcover")
@@ -630,7 +670,7 @@ end
 T["the original is offered when the provider has no cover"] = function(a)
     local state, fields = replaced_state(nil, {})
     a.eq(fields[1].key, "cover")
-    a.eq(state:differing_fields()[1].key, "cover")
+    a.eq(state:listed_fields()[1].key, "cover")
     a.eq(tags_of(state, "cover"), "book,original")
     a.eq(state:selection("cover"), "current")
     a.eq(state:changes().cover, nil)

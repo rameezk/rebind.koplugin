@@ -1,3 +1,5 @@
+local Baseline = require("rebind/baseline")
+
 local Cover = {}
 
 Cover.MIN_HEIGHT = 300
@@ -29,6 +31,8 @@ for marker = 0xC0, 0xCF do
     end
 end
 
+local PROGRESSIVE_MARKERS = { [0xC2] = true, [0xC6] = true, [0xCA] = true, [0xCE] = true }
+
 local function jpeg_size(bytes)
     local at = 3
     while at < #bytes do
@@ -39,7 +43,9 @@ local function jpeg_size(bytes)
         if not marker then
             return nil
         end
-        if marker == 0xFF then
+        if marker == 0x00 then
+            return nil
+        elseif marker == 0xFF then
             at = at + 1
         elseif marker == 0xD8 or marker == 0x01 or (marker >= 0xD0 and marker <= 0xD7) then
             at = at + 2
@@ -51,7 +57,7 @@ local function jpeg_size(bytes)
             if SOF_MARKERS[marker] then
                 local height, width = be16(bytes, at + 5), be16(bytes, at + 7)
                 if height and width and height > 0 and width > 0 then
-                    return width, height
+                    return width, height, PROGRESSIVE_MARKERS[marker] == true
                 end
                 return nil
             end
@@ -80,9 +86,10 @@ function Cover.inspect(bytes)
         return nil
     end
     if bytes:sub(1, 3) == "\255\216\255" then
-        local width, height = jpeg_size(bytes)
+        local width, height, progressive = jpeg_size(bytes)
         if width then
-            return { format = "jpeg", extension = "jpg", media_type = "image/jpeg", width = width, height = height }
+            return { format = "jpeg", extension = "jpg", media_type = "image/jpeg", width = width, height = height,
+                progressive = progressive }
         end
     elseif bytes:sub(1, 8) == "\137PNG\13\10\26\10" then
         local width, height = png_size(bytes)
@@ -126,7 +133,7 @@ function Cover.offered(current, url)
     return not (current.cover_source == url and not kept_original)
 end
 
-function Cover.fetch(http, candidate)
+function Cover.fetch(http, candidate, codec)
     if type(candidate) ~= "table" or type(candidate.url) ~= "string" or not candidate.url:find("^https://") then
         return nil
     end
@@ -135,7 +142,13 @@ function Cover.fetch(http, candidate)
         return nil
     end
     local info = Cover.check(body)
-    if info then
+    if not info then
+        return nil
+    end
+    info.url = candidate.url
+    local bytes = Baseline.convert(info, codec)
+    if bytes and bytes ~= info.bytes then
+        info = Cover.describe(bytes)
         info.url = candidate.url
     end
     return info

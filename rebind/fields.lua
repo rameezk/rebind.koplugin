@@ -298,6 +298,27 @@ local function is_image(raw)
     return type(raw) == "table" and raw.bytes ~= nil
 end
 
+local function current_cover_value(current)
+    if current.has_cover ~= true then
+        return {}
+    end
+    if not is_image(current.cover_image) then
+        return { unreadable = true }
+    end
+    local copy = { url = current.cover_source }
+    for key, value in pairs(current.cover_image) do
+        copy[key] = value
+    end
+    return copy
+end
+
+local function same_cover(a, b)
+    if not (is_image(a) and is_image(b)) then
+        return false
+    end
+    return a.bytes == b.bytes or (a.url ~= nil and a.url == b.url)
+end
+
 local function original_cover_value(current)
     local recorded = current.original_cover
     if recorded == nil then
@@ -323,22 +344,18 @@ local function cover_field(current, proposed)
     if not offered and not original then
         return nil
     end
-    local existing = current.has_cover == true
-    local present = existing and (is_image(current.cover_image) and current.cover_image or { unreadable = true })
     return {
         key = "cover",
         label = _("Cover"),
         hint = _("Hold to view"),
         kind = "image",
-        current_value = present or {},
+        current_value = current_cover_value(current),
         new_value = offered and image or {},
         original_value = original,
         is_empty = function(raw)
             return not (is_image(raw) or raw.unreadable)
         end,
-        same = function(a, b)
-            return is_image(a) and is_image(b) and a.bytes == b.bytes
-        end,
+        same = same_cover,
         display = function(raw)
             if is_image(raw) then
                 return cover_size_text(raw)

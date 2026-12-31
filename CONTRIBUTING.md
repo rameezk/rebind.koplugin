@@ -175,6 +175,7 @@ make emulator-stop      # stop it
 |------|-----------|-------|
 | `rebind/epub.lua` | `tests/epub_spec.lua` | OPF editing, metadata/ISBN extraction |
 | `rebind/cover.lua` | `tests/cover_spec.lua` | Cover quality filter and download |
+| `rebind/baseline.lua` | `tests/cover_spec.lua` | Progressive JPEG conversion; its KOReader adapter needs `make emulator` |
 | `rebind/hardcover.lua` | `tests/hardcover_spec.lua` | Hardcover lookup and extraction |
 | `rebind/organize.lua` | `tests/organize_spec.lua` | Destination path logic |
 | `rebind/translate.lua` | `tests/translate_spec.lua` | Language targets, batching, text chunking |
