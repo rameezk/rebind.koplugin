@@ -3,6 +3,7 @@ local logger = require("logger")
 local Baseline = {}
 
 local QUALITY = 90
+local MAX_SCANS = 100
 
 local function read_and_remove(path)
     local file = io.open(path, "rb")
@@ -38,16 +39,25 @@ Baseline.koreader = {
     end,
 }
 
+local function reencode(bytes, codec)
+    local _, scans = bytes:gsub("\255\218", "")
+    if scans > MAX_SCANS then
+        return nil, "it has too many scans to decode safely"
+    end
+    local ran, out, reason = pcall(codec.reencode, bytes)
+    if not ran then
+        return nil, tostring(out)
+    end
+    return out, reason
+end
+
 function Baseline.convert(image, codec)
     if not image.progressive then
         return image.bytes
     end
-    local ran, bytes, reason = pcall((codec or Baseline.koreader).reencode, image.bytes)
-    if ran and bytes then
+    local bytes, reason = reencode(image.bytes, codec or Baseline.koreader)
+    if bytes then
         return bytes
-    end
-    if not ran then
-        reason = bytes
     end
     reason = tostring(reason)
     logger.warn("Rebind: could not convert a cover to a baseline JPEG:", image.url, reason)

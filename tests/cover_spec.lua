@@ -203,4 +203,24 @@ T["a progressive JPEG that cannot be converted is kept and warned about once"] =
     end
 end
 
+T["a progressive JPEG with too many scans is kept without being decoded"] = function(a)
+    local head = Images.progressive_jpeg(400, 600)
+    local normal = head .. string.rep("\255\218", 100)
+    local hostile = head .. string.rep("\255\218", 101)
+    for _i, case in ipairs({ { bytes = normal, decoded = 1 }, { bytes = hostile, decoded = 0 } }) do
+        logger.warnings = {}
+        local codec = FakeCodec.new(Images.jpeg(400, 600, 6000))
+        local http = client({ { when = "img.test/a.jpg", body = case.bytes } })
+        local cover = Cover.fetch(http, { url = "https://img.test/a.jpg" }, codec)
+        a.eq(#codec.calls, case.decoded)
+        a.eq(#logger.warnings, 1 - case.decoded)
+        a.eq(cover.bytes == case.bytes, case.decoded == 0)
+    end
+end
+
+T["a JPEG with a stuffed byte where a marker belongs counts as no cover"] = function(a)
+    local jpeg = Images.jpeg(400, 600)
+    a.eq(Cover.check(jpeg:sub(1, 2) .. "\255\0\0\2" .. jpeg:sub(3)), nil)
+end
+
 return T

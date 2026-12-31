@@ -43,7 +43,9 @@ local function jpeg_size(bytes)
         if not marker then
             return nil
         end
-        if marker == 0xFF then
+        if marker == 0x00 then
+            return nil
+        elseif marker == 0xFF then
             at = at + 1
         elseif marker == 0xD8 or marker == 0x01 or (marker >= 0xD0 and marker <= 0xD7) then
             at = at + 2
@@ -152,12 +154,12 @@ function Cover.fetch(http, candidate, codec)
     return info
 end
 
-function Cover.attach(http, proposed, codec)
+function Cover.attach(http, proposed)
     local out = {}
     for key, value in pairs(proposed or {}) do
         out[key] = value
     end
-    out.cover_image = Cover.fetch(http, out.cover, codec)
+    out.cover_image = Cover.fetch(http, out.cover)
     return out
 end
 

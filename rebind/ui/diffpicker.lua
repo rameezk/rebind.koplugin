@@ -546,7 +546,7 @@ function DiffPicker:_build()
     }
 
     local block_w = content_inner
-    local differing = self.state:differing_fields()
+    local differing = self.state:listed_fields()
 
     local body = VerticalGroup:new{ align = "left" }
 
